@@ -54,7 +54,7 @@ describe('desktop build paths', () => {
     const paths = resolveDesktopTargetBuildPaths(environment, 'win32', 'x64')
     expect(paths).toEqual({ ...defaults, downloads: join(cache, 'downloads'), pnpmStore: join(cache, 'pnpm-store') })
     expect(desktopTargetBuildPaths('mac-arm64', environment).pnpmStore).toBe(paths.pnpmStore)
-    for (const target of ['mac-arm64', 'mac-x64', 'win-x64'] as const) {
+    for (const target of ['mac-arm64', 'mac-x64', 'win-x64', 'win-arm64'] as const) {
       const configured = desktopTargetBuildPaths(target, environment)
       expect(configured.downloads).toBe(join(cache, 'downloads'))
       expect(configured.pnpmStore).toBe(join(cache, 'pnpm-store'))
@@ -74,7 +74,7 @@ describe('desktop build paths', () => {
     expect(developmentRuntimeDirectory({}, 'darwin', 'x64'))
       .toContain(join('targets', 'mac-x64', 'runtime', 'primary-runtime'))
     expect(developmentRuntimeDirectory({}, 'win32', 'arm64'))
-      .toContain(join('targets', 'win-x64', 'runtime', 'primary-runtime'))
+      .toContain(join('targets', 'win-arm64', 'runtime', 'primary-runtime'))
   })
 
   it('locates the extracted and assembled Linux executables and resources', () => {
@@ -90,6 +90,7 @@ describe('desktop build paths', () => {
     expect(desktopTargetPlatform('mac-arm64')).toEqual({ platform: 'darwin', arch: 'arm64' })
     expect(desktopTargetPlatform('mac-x64')).toEqual({ platform: 'darwin', arch: 'x64' })
     expect(desktopTargetPlatform('win-x64')).toEqual({ platform: 'win32', arch: 'x64' })
+    expect(desktopTargetPlatform('win-arm64')).toEqual({ platform: 'win32', arch: 'arm64' })
     expect(() => desktopTargetPlatform('linux-arm64' as 'mac-x64')).toThrow(/unsupported target/u)
   })
 
