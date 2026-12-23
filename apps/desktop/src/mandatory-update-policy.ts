@@ -153,8 +153,11 @@ export class DesktopMandatoryUpdatePolicy {
     private readonly client: () => AccountClientMetadata,
     private readonly random: () => number = Math.random,
   ) {
+    const supportedPlatform = identity.platform === 'darwin'
+      || identity.arch === 'x64'
+      || (identity.platform === 'win32' && identity.arch === 'arm64')
     if (valid(this.client().version) === null || valid(identity.bundledDshVersion) === null
-      || (identity.platform !== 'darwin' && identity.arch !== 'x64')) throw new Error('desktop policy: invalid installed client identity')
+      || !supportedPlatform) throw new Error('desktop policy: invalid installed client identity')
   }
 
   /** Platform headers for one check; the calling UI's language and UTC offset are read now. */

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AccountClientMetadata } from '@deepseek-ai/dsh-deepseek-account/types'
-import { DesktopMandatoryUpdatePolicy, desktopPolicyPage, resolveDesktopPolicyConfig, type DesktopPolicyState } from '../src/mandatory-update-policy.ts'
+import { DesktopMandatoryUpdatePolicy, desktopPolicyPage, resolveDesktopPolicyConfig, type DesktopPolicyIdentity, type DesktopPolicyState } from '../src/mandatory-update-policy.ts'
 
-const identity = { platform: 'win32', arch: 'x64', channel: 'nightly', bundledDshVersion: '0.1.5-rc.1' } as const
+const identity: DesktopPolicyIdentity = { platform: 'win32', arch: 'x64', channel: 'nightly', bundledDshVersion: '0.1.5-rc.1' }
 const client: AccountClientMetadata = { version: '1.2.3', locale: 'zh-CN', timezoneOffsetSeconds: 28_800 }
 const force = { code: 40005, data: { show_content: { title: '<b>Update</b>', detail: 'Required upgrade' },
   desktop_app_link: 'https://downloads.example.com/desktop?os=win' } }
@@ -12,11 +12,12 @@ const deployment = { origin: 'https://policy.example.com', allowedPageOrigins: [
 const instances: DesktopMandatoryUpdatePolicy[] = []
 
 function fixture(authentication: 'anonymous' | 'feishu-test' = 'anonymous',
-  clientSource: () => AccountClientMetadata = () => client) {
+  clientSource: () => AccountClientMetadata = () => client,
+  policyIdentity: DesktopPolicyIdentity = identity) {
   const request = vi.fn<typeof fetch>().mockResolvedValue(Response.json(clear))
   const publish = vi.fn<(state: DesktopPolicyState) => void>()
   const policy = new DesktopMandatoryUpdatePolicy(resolveDesktopPolicyConfig({ ...deployment, authentication, ...(authentication === 'feishu-test' ? { allowedAuthOrigins: ['https://login.example.com'] } : {}) })!,
-    identity, publish, request, clientSource)
+    policyIdentity, publish, request, clientSource)
   instances.push(policy)
   return { policy, request, publish }
 }
@@ -53,7 +54,19 @@ describe('mandatory update policy', () => {
     request.mockResolvedValueOnce(Response.json({ error: { code: 'UNAUTHENTICATED' } }, { status: 401 }))
     expect(await policy.check('launch')).toMatchObject({ error: 'unavailable' })
   })
-  it('sends an anonymous independent request with installed release headers and fixed Nightly', async () => {
+  it('accepts a Windows ARM64 installed identity and sends its architecture', async () => {
+    const { policy, request } = fixture('anonymous', () => client, { ...identity, arch: 'arm64' })
+    await expect(policy.check('launch')).resolves.toEqual({ blocking: false, checking: false })
+    const headers = (request.mock.calls[0]![1]?.headers ?? {}) as Record<string, string>
+    expect(headers).toMatchObject({ 'x-client-platform': 'desktop-win', 'x-client-arch': 'arm64' })
+  })
+
+  it('rejects an unsupported Linux ARM64 installed identity', () => {
+    expect(() => fixture('anonymous', () => client, { ...identity, platform: 'linux', arch: 'arm64' }))
+      .toThrow('desktop policy: invalid installed client identity')
+  })
+
+  it('accepts an anonymous independent request with installed release headers and fixed Nightly', async () => {
     const { policy, request } = fixture()
     await expect(policy.check('launch')).resolves.toEqual({ blocking: false, checking: false })
     const [url, options] = request.mock.calls[0]!
